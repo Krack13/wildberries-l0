@@ -2,6 +2,9 @@
 
 > Тестовое задание для проекта «Лабс» Wildberries
 
+#Ссылка на видео
+https://drive.google.com/file/d/1HGzKGDjLh0K5iiDPtIZloaAjY4l1IpOw/view?usp=sharing
+
 ## Описание
 
 Демонстрационный сервис для управления заказами с использованием:
