@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WB Order Tracker - Отслеживание заказов Wildberries</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="background-animation"></div>
+    <div class="particles" id="particles"></div>
+    <div class="scroll-indicator" id="scrollIndicator">
+        <div class="scroll-text">Найдите заказ</div>
+        <div class="scroll-arrow"></div>
+    </div>
+    <header class="header">
+        <div class="logo-section">
+            <div class="wb-logo">WB</div>
+            <div class="logo-text">Order Tracker</div>
+        </div>
+        <div class="header-stats">
+            <div class="stat-badge">Заказов в кэше: <span id="cache-size">{{.CacheSize}}</span></div>
+        </div>
+    </header>
+    <div class="main-container">
+        <section class="hero-section">
+            <div class="hero-content">
+                <h1 class="hero-title">Отслеживайте заказы в реальном времени</h1>
+                <p class="hero-subtitle">
+                    Быстрый поиск заказов Wildberries по UID заказа. 
+                    Мгновенный доступ к информации о доставке, оплате и товарах.
+                </p>
+                <div class="features-list">
+                    <div class="feature-item">
+                        <div class="feature-icon"></div>
+                        <span>Мгновенный поиск из кэша</span>
+                    </div>
+                    <div class="feature-item">
+                        <div class="feature-icon"></div>
+                        <span>Безопасное хранение данных</span>
+                    </div>
+                    <div class="feature-item">
+                        <div class="feature-icon"></div>
+                        <span>Детальная информация о заказе</span>
+                    </div>
+                    <div class="feature-item">
+                        <div class="feature-icon"></div>
+                        <span>Высокая производительность</span>
+                    </div>
+                </div>
+            </div>
+            <div class="phone-mockup">
+                <div class="phone-frame">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <div class="phone-content">
+                            <div class="app-icon" style="background: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px; border-radius: 20px;">
+                                <span style="background: linear-gradient(135deg, #8D0CF9 0%, #C62BE8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
+                                    WB
+                                </span>
+                            </div>
+                            <div class="app-name">Wildberries</div>
+                            <div class="app-description">
+                                Отслеживайте заказы<br>
+                                в мобильном приложении
+                            </div>
+                            <div class="download-buttons">
+                                <div class="store-button">App Store</div>
+                                <div class="store-button">Google Play</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="search-section" id="search-section">
+            <h2 class="search-title">Найдите свой заказ</h2>
+            <p class="search-subtitle">Введите Order UID для получения информации</p>
+            
+            <div class="search-form">
+                <input 
+                    type="text" 
+                    id="orderUID" 
+                    class="search-input"
+                    placeholder="Например: b563feb7b2b84b6test"
+                >
+                <button class="search-button" id="searchButton">
+                    Найти заказ
+                </button>
+            </div>
+            <div id="loading" class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>Загрузка данных...</p>
+            </div>
+            <div id="error" class="error" style="display: none;"></div>
+            <div id="result" class="result-section" style="display: none;"></div>
+        </section>
+    </div>
+
+    <script>
+        function createParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 20; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.width = (Math.random() * 100 + 50) + 'px';
+                particle.style.height = particle.style.width;
+                particle.style.animationDelay = Math.random() * 20 + 's';
+                particle.style.animationDuration = (Math.random() * 10 + 15) + 's';
+                container.appendChild(particle);
+            }
+        }
+        createParticles();
+
+        function scrollToSearch() {
+            const searchSection = document.getElementById('search-section');
+            if (searchSection) {
+                searchSection.scrollIntoView({ 
+                    behavior: 'smooth', 
+                    block: 'start' 
+                });
+
+                setTimeout(() => {
+                    document.getElementById('scrollIndicator').style.opacity = '0';
+                }, 500);
+                
+
+                setTimeout(() => {
+                    document.getElementById('orderUID').focus();
+                }, 800);
+            }
+        }
+
+        document.getElementById('scrollIndicator').addEventListener('click', scrollToSearch);
+
+        async function searchOrder() {
+            const orderUID = document.getElementById('orderUID').value.trim();
+            
+            if (!orderUID) {
+                showError('Пожалуйста, введите Order UID');
+                return;
+            }
+            
+            hideAll();
+            showLoading();
+            
+            try {
+                const response = await fetch(`/api/orders/${orderUID}`);
+                
+                if (!response.ok) {
+                    if (response.status === 404) {
+                        throw new Error('Заказ не найден в кэше. Проверьте правильность Order UID.');
+                    }
+                    throw new Error('Ошибка при загрузке заказа');
+                }
+                
+                const order = await response.json();
+                
+                console.log('Загруженный заказ:', order);
+                
+                if (!order || !order.order_uid) {
+                    throw new Error('Получены некорректные данные заказа');
+                }
+                
+                displayOrder(order);
+            } catch (error) {
+                console.error('Ошибка поиска:', error);
+                showError(error.message);
+            }
+        }
+
+        function displayOrder(order) {
+            hideAll();
+            
+            const formattedDate = new Date(order.date_created).toLocaleString('ru-RU', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = `
+                <div class="order-card">
+                    <div class="order-header">
+                        <div class="order-id">Заказ #${order.order_uid}</div>
+                        <div class="order-status">Обработан</div>
+                    </div>
+
+                    <div class="order-section">
+                        <div class="section-title">
+                            <span class="section-icon"></span>
+                            Товары в заказе (${order.items ? order.items.length : 0})
+                        </div>
+                        <div class="items-list">
+                            ${order.items ? order.items.map(item => `
+                                <div class="item-card">
+                                    <div class="item-info">
+                                        <div class="item-name">${item.name || 'N/A'}</div>
+                                        <div class="item-brand">Бренд: ${item.brand || 'N/A'} • Размер: ${item.size || 'N/A'}</div>
+                                        <div class="item-brand">Артикул: ${item.chrt_id || 'N/A'}</div>
+                                    </div>
+                                    <div class="item-price">${item.total_price || 0} ₽</div>
+                                </div>
+                            `).join('') : '<p>Нет товаров в заказе</p>'}
+                        </div>
+                    </div>
+
+                    <div class="order-section">
+                        <div class="section-title">
+                            <span class="section-icon"></span>
+                            Информация о заказе
+                        </div>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Трек-номер</span>
+                                <span class="info-value">${order.track_number || 'N/A'}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Entry</span>
+                                <span class="info-value">${order.entry || 'N/A'}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">ID клиента</span>
+                                <span class="info-value">${order.customer_id || 'N/A'}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Дата создания</span>
+                                <span class="info-value">${formattedDate}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Служба доставки</span>
+                                <span class="info-value">${order.delivery_service || 'N/A'}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="order-section">
+                        <div class="section-title">
+                            <span class="section-icon"></span>
+                            Доставка
+                        </div>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Получатель</span>
+                                <span class="info-value">${order.delivery ? order.delivery.name || 'N/A' : 'N/A'}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Телефон</span>
+                                <span class="info-value">${order.delivery ? order.delivery.phone || 'N/A' : 'N/A'}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Email</span>
+                                <span class="info-value">${order.delivery ? order.delivery.email || 'N/A' : 'N/A'}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Адрес</span>
+                                <span class="info-value">${order.delivery ? `${order.delivery.address || ''}, ${order.delivery.city || ''}, ${order.delivery.region || ''}, ${order.delivery.zip || ''}`.replace(/,\s*$/, '') : 'N/A'}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="order-section">
+                        <div class="section-title">
+                            <span class="section-icon"></span>
+                            Оплата
+                        </div>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Transaction ID</span>
+                                <span class="info-value">${order.payment ? order.payment.transaction || 'N/A' : 'N/A'}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Сумма заказа</span>
+                                <span class="info-value">${order.payment ? `${order.payment.amount || 0} ${order.payment.currency || '₽'}` : 'N/A'}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Провайдер</span>
+                                <span class="info-value">${order.payment ? order.payment.provider || 'N/A' : 'N/A'}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Банк</span>
+                                <span class="info-value">${order.payment ? order.payment.bank || 'N/A' : 'N/A'}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Стоимость доставки</span>
+                                <span class="info-value">${order.payment ? `${order.payment.delivery_cost || 0} ${order.payment.currency || '₽'}` : 'N/A'}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Итого товары</span>
+                                <span class="info-value">${order.payment ? `${order.payment.goods_total || 0} ${order.payment.currency || '₽'}` : 'N/A'}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            resultDiv.style.display = 'block';
+            resultDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function showError(message) {
+            hideAll();
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+        }
+
+        function showLoading() {
+            document.getElementById('loading').style.display = 'block';
+        }
+
+        function hideAll() {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('error').style.display = 'none';
+            document.getElementById('result').style.display = 'none';
+        }
+
+        document.getElementById('searchButton').addEventListener('click', searchOrder);
+
+        document.getElementById('orderUID').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                searchOrder();
+            }
+        });
+    </script>
+</body>
+</html>
